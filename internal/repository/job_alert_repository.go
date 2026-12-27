@@ -8,42 +8,43 @@ import (
 	"gorm.io/gorm"
 )
 
-type savedJobRepository struct {
+type jobAlertRepository struct {
 	db *gorm.DB
 }
 
-func NewSavedJobRepository(db *gorm.DB) SavedJobRepository {
-	return &savedJobRepository{db: db}
+func NewJobAlertRepository(db *gorm.DB) JobAlertRepository {
+	return &jobAlertRepository{db: db}
 }
 
-func (r *savedJobRepository) Create(ctx context.Context, saved *domain.SavedJob) error {
-	return r.db.WithContext(ctx).Create(saved).Error
+func (r *jobAlertRepository) Create(ctx context.Context, alert *domain.JobAlert) error {
+	return r.db.WithContext(ctx).Create(alert).Error
 }
 
-func (r *savedJobRepository) Delete(ctx context.Context, candidateID, jobID uint) error {
-	return r.db.WithContext(ctx).
-		Where("candidate_id = ? AND job_id = ?", candidateID, jobID).
-		Delete(&domain.SavedJob{}).Error
-}
-
-func (r *savedJobRepository) ListByCandidate(ctx context.Context, candidateID uint, page, limit int) ([]domain.SavedJob, int64, error) {
-	var jobs []domain.SavedJob
-	var total int64
-	offset := (page - 1) * limit
-	query := r.db.WithContext(ctx).Model(&domain.SavedJob{}).Where("candidate_id = ?", candidateID)
-	if err := query.Count(&total).Error; err != nil {
-		return nil, 0, err
+func (r *jobAlertRepository) FindByID(ctx context.Context, id uint) (*domain.JobAlert, error) {
+	var alert domain.JobAlert
+	err := r.db.WithContext(ctx).First(&alert, id).Error
+	if err != nil {
+		return nil, err
 	}
-	if err := query.Preload("Job").Preload("Job.Company").Order("created_at DESC").Offset(offset).Limit(limit).Find(&jobs).Error; err != nil {
-		return nil, 0, err
-	}
-	return jobs, total, nil
+	return &alert, nil
 }
 
-func (r *savedJobRepository) Exists(ctx context.Context, candidateID, jobID uint) (bool, error) {
-	var count int64
-	err := r.db.WithContext(ctx).Model(&domain.SavedJob{}).
-		Where("candidate_id = ? AND job_id = ?", candidateID, jobID).
-		Count(&count).Error
-	return count > 0, err
+func (r *jobAlertRepository) Update(ctx context.Context, alert *domain.JobAlert) error {
+	return r.db.WithContext(ctx).Save(alert).Error
+}
+
+func (r *jobAlertRepository) Delete(ctx context.Context, id uint) error {
+	return r.db.WithContext(ctx).Delete(&domain.JobAlert{}, id).Error
+}
+
+func (r *jobAlertRepository) ListByCandidate(ctx context.Context, candidateID uint) ([]domain.JobAlert, error) {
+	var alerts []domain.JobAlert
+	err := r.db.WithContext(ctx).Where("candidate_id = ?", candidateID).Find(&alerts).Error
+	return alerts, err
+}
+
+func (r *jobAlertRepository) ListActive(ctx context.Context) ([]domain.JobAlert, error) {
+	var alerts []domain.JobAlert
+	err := r.db.WithContext(ctx).Where("is_active = ?", true).Find(&alerts).Error
+	return alerts, err
 }
